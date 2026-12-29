@@ -1,0 +1,2157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GLS 价值账本</title>
+<meta name="theme-color" content="#ff8fb1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="GLS账本">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="把每天的行为折算成 0–100 分与 GLS 币，三层分账，日常与里程碑分开记。">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+
+:root{
+  --pink:#ff8fb1; --pink-deep:#ff5e94;
+  --green:#7be0a6; --green-deep:#23c552;
+  --bg1:#fff0f6; --bg2:#eafff3;
+  --card:rgba(255,255,255,.93);
+  --line:rgba(255,94,148,.25);
+  --ink:#3a2f3a; --sub:#8a7d86; --faint:#a08f9b;
+  --panel:var(--card); --panel2:#fff8fb;
+  --acc:#ff5e94; --acc2:#23c552; --warn:#f0a93b; --bad:#e5484d;
+  --grad:linear-gradient(90deg,var(--pink-deep),var(--green-deep));
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:linear-gradient(135deg,var(--bg1),var(--bg2));
+  background-attachment:fixed;
+  color:var(--ink);
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;
+}
+/* 背景图：默认使用参考页的图，可换图 / 缩放 / 拖动 / 保存 */
+.bg-layer{
+  position:fixed;inset:0;z-index:-1;overflow:hidden;background:transparent;
+  filter:blur(2px) saturate(1.05);opacity:.92;pointer-events:none;
+  transition:filter .25s ease,opacity .25s ease;
+}
+.bg-layer img{
+  position:absolute;top:50%;left:50%;width:100%;height:100%;
+  object-fit:cover;object-position:center;max-width:none;
+  user-select:none;-webkit-user-drag:none;pointer-events:none;
+  transform:translate(-50%,-50%) translate(var(--tx,0px),var(--ty,0px)) scale(var(--bgScale,1));
+  will-change:transform;
+}
+body.bg-only{overflow:hidden;touch-action:none;background:#0d0a0e}
+body.bg-only::before{display:none}
+body.bg-only .wrap{display:none}
+body.bg-only .bg-layer{z-index:5;filter:none;opacity:1;background:#0d0a0e;cursor:grab}
+body.bg-only .bg-layer img{object-fit:contain}
+body.bg-only.dragging .bg-layer{cursor:grabbing}
+.bg-tools{
+  position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);z-index:40;display:none;gap:6px;align-items:center;
+  justify-content:center;flex-wrap:wrap;max-width:calc(100% - 20px);
+  padding:8px 10px;border-radius:32px;
+  background:rgba(24,18,26,.66);border:1px solid rgba(255,255,255,.28);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:0 10px 30px rgba(0,0,0,.35);
+}
+body.bg-only .bg-tools{display:flex}
+.bg-tools button{
+  font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;color:#fff;
+  padding:7px 11px;border-radius:30px;border:1px solid rgba(255,255,255,.32);
+  background:rgba(255,255,255,.14);transition:background .15s ease,transform .15s ease;
+  white-space:nowrap;
+}
+.bg-tools button:hover{background:rgba(255,255,255,.3)}
+.bg-tools button:active{transform:scale(.96)}
+.bg-tools button.sq{padding:7px 10px;font-size:15px;line-height:1}
+.bg-hint{
+  position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));
+  transform:translateX(-50%);z-index:39;display:none;font-size:12px;color:#fff;
+  letter-spacing:.5px;background:rgba(24,18,26,.5);padding:6px 14px;border-radius:30px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  pointer-events:none;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;
+  text-overflow:ellipsis;
+}
+body.bg-only .bg-hint{display:block}
+.bg-preview-box{
+  position:relative;height:132px;border-radius:14px;overflow:hidden;
+  border:1px solid #ffdcea;margin-bottom:11px;
+  background:linear-gradient(120deg,#ffeaf3,#e9fff3);
+}
+.bg-preview-box img{width:100%;height:100%;object-fit:cover;display:block}
+body::before{
+  content:"";position:fixed;inset:-20%;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(circle at 12% 18%,rgba(255,143,177,.22),transparent 42%),
+    radial-gradient(circle at 88% 12%,rgba(123,224,166,.22),transparent 38%),
+    radial-gradient(circle at 78% 88%,rgba(255,143,177,.16),transparent 40%);
+}
+.wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;
+  padding:calc(18px + env(safe-area-inset-top)) 16px calc(60px + env(safe-area-inset-bottom))}
+header{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-bottom:12px;flex-wrap:wrap;
+  background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.7);
+  border-radius:18px;padding:10px 16px;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  box-shadow:0 8px 24px rgba(255,94,148,.08);
+}
+h1{font-size:28px;margin:0;font-weight:800;letter-spacing:.5px;
+  background:linear-gradient(90deg,var(--pink-deep),var(--green-deep));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text}
+h1 small{font-weight:600;color:var(--faint);font-size:11.5px;margin-left:8px;letter-spacing:0;
+  -webkit-text-fill-color:var(--faint)}
+.goal-banner{
+  background:linear-gradient(90deg,var(--pink-deep),var(--green-deep));
+  color:#fff;font-weight:800;font-size:16px;letter-spacing:1px;
+  text-align:center;padding:10px 16px;border-radius:40px;
+  margin-bottom:14px;box-shadow:0 8px 22px rgba(255,94,148,.26);
+  border:2px solid rgba(255,255,255,.9);
+}
+.install-tip{
+  display:flex;gap:10px;align-items:flex-start;justify-content:space-between;
+  background:linear-gradient(120deg,#fff8fb,#f2fff8);
+  border:1px solid var(--line);border-radius:16px;padding:10px 14px;
+  color:var(--sub);font-size:12px;line-height:1.7;margin-bottom:12px;
+  box-shadow:0 6px 16px rgba(255,94,148,.08);
+}
+.install-tip[hidden]{display:none}
+.install-tip button{
+  flex:0 0 auto;border:0;background:rgba(255,94,148,.1);color:var(--pink-deep);
+  width:26px;height:26px;border-radius:50%;font-size:17px;line-height:1;cursor:pointer;
+}
+.hdr-right{display:flex;gap:14px;align-items:baseline}
+.stat{text-align:right}
+.stat b{display:block;font-size:15px;color:var(--pink-deep);font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--faint)}
+nav{
+  display:flex;gap:4px;background:rgba(255,255,255,.84);
+  padding:5px;border-radius:40px;border:1px solid var(--line);
+  margin-bottom:16px;overflow-x:auto;box-shadow:0 8px 20px rgba(255,94,148,.08);
+  -webkit-overflow-scrolling:touch;
+}
+nav button{
+  flex:1;min-width:0;background:none;border:0;color:var(--sub);
+  padding:8px 5px;border-radius:30px;cursor:pointer;font-size:13px;
+  font-family:inherit;white-space:nowrap;font-weight:600;transition:.15s;
+}
+nav button.on{
+  background:var(--grad);color:#fff;
+  box-shadow:0 4px 12px rgba(255,94,148,.25);
+}
+nav button:hover:not(.on){color:var(--pink-deep)}
+main>section{display:none}
+main>section.on{display:block}
+.card{
+  background:var(--card);border:1px solid var(--line);
+  border-radius:18px;padding:16px 18px;margin-bottom:14px;
+  box-shadow:0 10px 24px rgba(255,94,148,.12);
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+}
+.eyebrow{font-size:11px;color:var(--pink-deep);letter-spacing:1.5px;
+  text-transform:uppercase;margin-bottom:8px;font-weight:700}
+.lbl{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  font-size:12.5px;color:var(--sub);margin:16px 0 7px}
+.lbl:first-child{margin-top:0}
+.lbl .hint{color:var(--faint);font-size:11px;font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{
+  background:#fff;border:1px solid var(--line);color:var(--sub);
+  padding:6px 12px;border-radius:30px;cursor:pointer;font-size:12.5px;
+  font-family:inherit;transition:.12s;white-space:nowrap;font-weight:600;
+}
+.chip:hover{border-color:var(--pink);color:var(--pink-deep)}
+.chip.on{background:linear-gradient(90deg,rgba(255,143,177,.2),rgba(123,224,166,.2));
+  border-color:var(--pink-deep);color:var(--pink-deep);font-weight:800}
+.chip.tiny{padding:5px 10px;font-size:12px}
+.stack{display:flex;flex-direction:column;gap:6px}
+.opt{
+  display:flex;gap:10px;align-items:flex-start;
+  background:linear-gradient(120deg,#fff,#fffafc);
+  border:1px solid #ffe0ea;border-radius:14px;padding:9px 12px;
+  cursor:pointer;transition:.12s;
+}
+.opt:hover{border-color:var(--pink)}
+.opt.on{background:linear-gradient(120deg,#fff4f8,#f5fff9);
+  border-color:var(--pink-deep);box-shadow:0 4px 12px rgba(255,94,148,.12)}
+.opt .n{flex:0 0 22px;height:22px;border-radius:50%;background:#ffe6ee;color:var(--pink-deep);
+  font-size:11px;display:flex;align-items:center;justify-content:center;margin-top:1px;font-weight:700}
+.opt.on .n{background:var(--grad);color:#fff}
+.opt .tx{font-size:12.5px;color:var(--sub);line-height:1.55}
+.opt.on .tx{color:var(--ink)}
+input[type=text],input[type=number]{
+  background:#fff;border:1px solid var(--line);color:var(--ink);
+  border-radius:30px;padding:9px 13px;font-family:inherit;font-size:13px;width:100%;outline:none;
+}
+input[type=number]{width:96px}
+input:focus{border-color:var(--pink-deep);box-shadow:0 0 0 3px rgba(255,143,177,.16)}
+.row-inline{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button.primary{
+  width:100%;margin-top:16px;padding:12px;border:0;border-radius:30px;
+  background:var(--grad);color:#fff;font-weight:800;font-size:14px;cursor:pointer;
+  font-family:inherit;box-shadow:0 8px 18px rgba(255,94,148,.24);
+}
+button.primary:hover{filter:brightness(1.04)}
+button.ghost{
+  background:#fff;border:1px solid var(--line);color:var(--pink-deep);
+  padding:8px 14px;border-radius:30px;cursor:pointer;font-size:12.5px;
+  font-family:inherit;font-weight:600;
+}
+button.ghost:hover{border-color:var(--pink-deep);background:#fff5f9}
+.preview{
+  margin-top:16px;padding:12px 15px;
+  background:linear-gradient(120deg,#fff7fa,#f4fff8);
+  border:1px solid #ffdfeb;border-radius:14px;
+}
+.preview .big{font-size:13px;color:var(--sub)}
+.preview .big b{font-size:24px;color:var(--green-deep);font-variant-numeric:tabular-nums}
+.preview .why{font-size:11.5px;color:var(--faint);margin-top:5px;font-family:ui-monospace,monospace}
+.scorebox{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.scorebox .num{font-size:52px;font-weight:800;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.scorebox .num small{font-size:16px;color:var(--faint);font-weight:400}
+.scorebox .meta{flex:1;min-width:150px}
+.scorebox .meta div{font-size:12px;color:var(--sub)}
+.money{font-size:20px;color:var(--pink-deep);font-weight:800;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:#ffe4ee;border-radius:99px;overflow:hidden;margin-top:10px}
+.bar>div{height:100%;background:linear-gradient(90deg,var(--pink),var(--green));width:0;transition:width .35s}
+.bar.cap>div{background:linear-gradient(90deg,var(--warn),var(--pink-deep))}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;color:var(--faint);font-weight:600;font-size:11.5px;
+  padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px 8px;border-bottom:1px solid #fbe4ec;color:var(--sub);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.n{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink);font-weight:700}
+.del{color:var(--faint);cursor:pointer;font-size:15px;padding:0 3px}
+.del:hover{color:var(--bad)}
+.empty{color:var(--faint);font-size:12.5px;text-align:center;padding:22px 0}
+.flag{display:flex;align-items:center;gap:9px;padding:7px 0;cursor:pointer}
+.flag input{width:15px;height:15px;accent-color:var(--pink-deep);cursor:pointer;margin:0}
+.flag input:disabled{cursor:default}
+.flag:has(input:disabled){cursor:default}
+.flag:has(input:disabled) span{color:var(--faint)}
+.flag span{font-size:12.5px;color:var(--sub)}
+.flag em{font-style:normal;color:var(--pink-deep);font-size:11px;font-weight:700}
+.note{font-size:11.5px;color:var(--faint);line-height:1.75;margin-top:10px}
+.badge{display:inline-block;padding:1px 7px;border-radius:30px;font-size:10.5px;
+  background:#fff0f5;color:var(--pink-deep);margin-right:4px}
+.badge.a{background:#e9fbf1;color:var(--green-deep)}
+.badge.b{background:#fff5de;color:#b87a10}
+.badge.c{background:#ffecec;color:#c63a3f}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.flex{display:flex;gap:10px;flex-wrap:wrap}
+.flex>*{flex:1;min-width:140px}
+details summary{cursor:pointer;color:var(--pink-deep);font-size:12.5px;padding:6px 0;list-style:none;font-weight:600}
+details summary::-webkit-details-marker{display:none}
+details summary:before{content:"▸ ";color:var(--pink)}
+details[open] summary:before{content:"▾ "}
+details .body{font-size:12px;color:var(--sub);line-height:1.85;padding:4px 0 0 14px}
+code{background:#fff0f5;padding:1px 6px;border-radius:6px;font-size:11.5px;color:var(--pink-deep)}
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);opacity:0;
+  background:rgba(255,255,255,.96);border:1px solid var(--line);color:var(--ink);
+  padding:10px 20px;border-radius:30px;font-size:12.5px;pointer-events:none;
+  transition:.25s;z-index:99;box-shadow:0 10px 28px rgba(255,94,148,.2);
+  max-width:calc(100% - 36px);text-align:center;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* 收入排行榜 */
+.rank-summary{
+  margin:12px 0 12px;color:var(--sub);font-size:12.5px;
+  background:linear-gradient(120deg,#fff6fa,#f3fff8);
+  border:1px dashed #ffcadb;border-radius:14px;padding:9px 13px;
+}
+.rank-summary b{color:var(--pink-deep)}
+.rank-list{display:flex;flex-direction:column;gap:10px}
+.rank-item{
+  display:flex;gap:12px;align-items:center;
+  padding:12px 14px;border-radius:16px;
+  background:linear-gradient(120deg,#fff,#fff8fb);
+  border:1px solid #ffe0eb;
+  box-shadow:0 4px 12px rgba(255,94,148,.05);
+}
+.rank-item.top{background:linear-gradient(120deg,#fff4f8,#f3fff8);border-color:#ffc7da}
+.rank-no{
+  flex:0 0 34px;width:34px;height:34px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:14px;color:var(--sub);background:#fff0f5;
+}
+.rank-no.gold{background:linear-gradient(135deg,#ffd86b,#ff9f43);color:#fff;box-shadow:0 4px 10px rgba(255,159,67,.3)}
+.rank-no.silver{background:linear-gradient(135deg,#d8dde6,#aeb7c5);color:#fff}
+.rank-no.bronze{background:linear-gradient(135deg,#f3b58a,#d98a55);color:#fff}
+.rank-main{flex:1;min-width:0}
+.rank-label{font-weight:800;color:var(--ink);font-size:13.5px}
+.rank-cur{
+  display:inline-block;margin-left:7px;padding:1px 8px;border-radius:30px;
+  font-size:10.5px;font-weight:700;color:#fff;
+  background:linear-gradient(90deg,var(--pink-deep),var(--green-deep));
+  vertical-align:2px;
+}
+.rank-sub{font-size:11.5px;color:var(--sub);margin-top:1px}
+.rank-split{font-size:10.5px;color:var(--faint);margin-top:1px}
+.rank-bar{height:5px;border-radius:99px;background:#ffe8f0;overflow:hidden;margin-top:6px}
+.rank-bar span{display:block;height:100%;border-radius:99px;
+  background:linear-gradient(90deg,var(--pink),var(--green))}
+.rank-val{flex:0 0 auto;text-align:right;padding-left:4px}
+.rank-gls{font-size:16px;font-weight:800;color:var(--pink-deep);font-variant-numeric:tabular-nums}
+.rank-unit{font-size:10px;color:var(--faint);line-height:1}
+.rank-yuan{font-size:11px;color:var(--green-deep);font-weight:700;margin-top:3px}
+
+/* ===== 手机 / 主屏幕独立窗口 ===== */
+@media (max-width:540px){
+  .wrap{padding-left:12px;padding-right:12px}
+  header{padding:9px 13px;border-radius:16px}
+  h1{font-size:21px}
+  h1 small{display:block;margin:1px 0 0;font-size:10.5px}
+  .goal-banner{font-size:13.5px;padding:8px 10px;letter-spacing:.5px}
+  .hdr-right{gap:12px}
+  .stat b{font-size:13px}
+  nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;
+      background:rgba(255,255,255,.92);backdrop-filter:blur(12px);
+      -webkit-backdrop-filter:blur(12px)}
+  nav button{font-size:12px;padding:8px 2px}
+  .card{padding:14px;border-radius:16px}
+  .scorebox{gap:12px}
+  .scorebox .num{font-size:44px}
+  .scorebox .num small{font-size:13px}
+  .preview{padding:11px 12px}
+  .preview .big b{font-size:20px}
+  .preview .why{font-size:10.5px}
+  th,td{padding:7px 4px;font-size:12px}
+  .opt{padding:8px 10px;gap:8px}
+  .opt .tx{font-size:12px}
+  .chip{font-size:12px;padding:6px 10px}
+  .flex>*{min-width:120px}
+  input[type=number]{width:84px}
+  .note{font-size:11px}
+  .rank-item{padding:11px 10px;gap:9px}
+  .rank-gls{font-size:14px}
+  .rank-no{flex-basis:30px;width:30px;height:30px;font-size:13px}
+}
+/* 主屏幕独立运行时，避免顶部被状态栏压住 */
+@media (display-mode:standalone){
+  body{overscroll-behavior-y:contain}
+}
+
+</style>
+</head>
+<body>
+<div class="bg-layer" id="bgLayer"><img id="bgImg" alt=""></div>
+<div class="bg-hint" id="bgHint">双指 / 滚轮缩放 · 拖动平移 · 双击复位</div>
+<div class="bg-tools" id="bgTools">
+  <button class="sq" data-bg="zoomIn" type="button" aria-label="放大">＋</button>
+  <button class="sq" data-bg="zoomOut" type="button" aria-label="缩小">－</button>
+  <button data-bg="fit" type="button">↺ 适应</button>
+  <button data-bg="save" type="button">⬇ 保存</button>
+  <button data-bg="change" type="button">🖼 换图</button>
+  <button data-bg="default" type="button">默认</button>
+  <button data-bg="exit" type="button">↩ 返回</button>
+</div>
+<div class="wrap">
+  <header>
+    <h1>🌿 GLS 价值账本 <small>v2 · 三层分账</small></h1>
+    <div class="hdr-right">
+      <div class="stat"><b id="hWeek">–</b><span>本周 U</span></div>
+      <div class="stat"><b id="hMonth">–</b><span>本月元</span></div>
+    </div>
+  </header>
+
+  <div class="goal-banner">✨ 每天的行为，折算成看得见的成长</div>
+
+  <div class="install-tip" id="installTip" hidden>
+    <span>📲 在 iPhone 上用 Safari 打开后，点底部「分享 → 添加到主屏幕」，之后离线也能用，进度保存在本机。</span>
+    <button id="installTipClose" aria-label="关闭提示">×</button>
+  </div>
+
+  <nav>
+    <button data-tab="add" class="on">记一笔</button>
+    <button data-tab="today">今日</button>
+    <button data-tab="ms">里程碑</button>
+    <button data-tab="book">账本</button>
+    <button data-tab="rank">排行</button>
+    <button data-tab="decide">决策</button>
+  </nav>
+
+  <main>
+<!-- ===== 记一笔 ===== -->
+    <section id="tab-add" class="on">
+      <div class="card">
+        <div class="lbl"><span>事件类别</span><span class="hint">只影响归类，不影响分数</span></div>
+        <div class="chips" id="kindChips"></div>
+
+        <div class="lbl"><span>时长</span><span class="hint">分钟 · 超过 90 分钟只小幅加成</span></div>
+        <div class="row-inline">
+          <input type="number" id="minutes" value="90" min="1" max="720" step="5">
+          <button class="chip tiny" data-min="30">30</button>
+          <button class="chip tiny" data-min="45">45</button>
+          <button class="chip tiny" data-min="60">60</button>
+          <button class="chip tiny" data-min="90">90</button>
+          <button class="chip tiny" data-min="120">120</button>
+        </div>
+
+        <div class="lbl"><span>专注强度</span><span class="hint">选档，不打分 · 每档事后可验证</span></div>
+        <div class="stack" id="focusOpts"></div>
+
+        <div class="lbl"><span>精力状态</span><span class="hint">乘数，不是加分</span></div>
+        <div class="chips" id="energyChips"></div>
+
+        <div class="lbl"><span>社会连接</span><span class="hint">乘数，不是加分</span></div>
+        <div class="chips" id="socialChips"></div>
+
+        <div class="lbl"><span>备注</span><span class="hint">可选</span></div>
+        <input type="text" id="note" placeholder="比如：第三章 + 习题 1-12">
+
+        <div class="preview">
+          <div class="big">这一笔折算 <b id="prevD">0</b> 分</div>
+          <div class="why" id="prevWhy"></div>
+        </div>
+        <button class="primary" id="saveEvent">记下这笔</button>
+      </div>
+    </section>
+
+    <!-- ===== 今日 ===== -->
+    <section id="tab-today">
+      <div class="card">
+        <div class="eyebrow">今日结算 · <span id="todayDate">–</span></div>
+        <div class="scorebox">
+          <div class="num"><span id="dayD">0</span><small> / 100</small></div>
+          <div class="meta">
+            <div id="dayBreak">—</div>
+            <div class="money" style="margin-top:6px">
+              <span id="dayMoney">••••</span>
+              <span style="font-size:11px;color:var(--faint);cursor:pointer;margin-left:8px" id="toggleMoney">显示</span>
+            </div>
+          </div>
+        </div>
+        <div class="bar" id="dayBar"><div></div></div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">今日事件</div>
+        <table id="evTable"></table>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">加成条件 · 解锁 85 分以上的唯一通道</div>
+        <label class="flag"><input type="checkbox" id="fCross"><span>跨了 ≥2 个领域，且各自都 ≥50 分 <em>+5</em></span></label>
+        <label class="flag"><input type="checkbox" id="fOutput"><span>有可展示的外部产出（作品 / 提交 / 被验证） <em>+5</em></span></label>
+        <input type="text" id="fOutputNote" placeholder="产出物具体是什么？（不填不加分）"
+               style="margin:0 0 12px 24px;width:calc(100% - 24px);display:none">
+        <label class="flag"><input type="checkbox" id="fStreak"><span>连续第 7 天以上达标 <em>+5 · 自动判定</em></span></label>
+        <div class="note">三项全满足 + 基础分顶满 + 无扣分，才可能到 100。<b>100 分是资格，不是上限。</b></div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">扣分项 · 每项 −5，单日最多 −20</div>
+        <div class="note" style="margin:0 0 8px">点一下 = 记一次，不用先选类别</div>
+        <div class="chips" id="badChips"></div>
+        <table id="badTable" style="margin-top:10px"></table>
+      </div>
+    </section>
+
+    <!-- ===== 里程碑 ===== -->
+    <section id="tab-ms">
+      <div class="card">
+        <div class="eyebrow">独立账本 · 不进日分，不和日常比</div>
+        <div class="lbl"><span>做了什么</span></div>
+        <input type="text" id="msTitle" placeholder="比如：第一次主动找老师问问题">
+
+        <div class="lbl"><span>类别</span><span class="hint">同类第 2 次起奖励减半</span></div>
+        <div class="chips" id="msCatChips"></div>
+
+        <div class="lbl"><span>星级</span></div>
+        <div class="stack" id="msStarOpts"></div>
+
+        <div class="preview">
+          <div class="big" style="margin-bottom:4px">本次发放 <b id="msGls">0</b> gls</div>
+          <div class="why" id="msWhy"></div>
+        </div>
+        <button class="primary" id="saveMs">记下这个里程碑</button>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">已解锁</div>
+        <table id="msTable"></table>
+      </div>
+    </section>
+
+    <!-- ===== 账本 ===== -->
+    <section id="tab-book">
+      <div class="card">
+        <div class="eyebrow">本月预算</div>
+        <div class="scorebox">
+          <div class="num" style="font-size:34px"><span id="mUsed">0</span><small> 元</small></div>
+          <div class="meta">
+            <div>封顶 <span id="mCap">300</span> 元 · 已发 <span id="mPct">0%</span></div>
+            <div id="mPool" style="color:var(--warn)"></div>
+          </div>
+        </div>
+        <div class="bar" id="mBar"><div></div></div>
+        <div class="note">超出封顶的部分记入「缓冲池」——照样记账，但当月不发钱。这是防通胀的硬闸门。</div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">实时预算</div>
+        <div class="scorebox">
+          <div class="num" style="font-size:34px"><span id="rtCap">0.00</span><small> 元</small></div>
+          <div class="meta">
+            <div>本月已发 <span id="rtUsed">0.00</span> 元 · 手动调整 <span id="rtAdjTxt">0</span> 元</div>
+            <div id="rtLeft" style="color:var(--acc2)"></div>
+          </div>
+        </div>
+        <div class="bar" id="rtBar"><div></div></div>
+
+        <div class="lbl" style="margin-top:16px">
+          <span>手动调整（元）</span><span class="hint">负数 = 扣预算，正数 = 加预算</span>
+        </div>
+        <div class="row-inline">
+          <input type="number" id="cfgAdj" step="10" placeholder="例如 -50">
+          <button class="chip tiny" data-adj="-50">−50</button>
+          <button class="chip tiny" data-adj="-100">−100</button>
+          <button class="chip tiny" data-adj="0">清零</button>
+        </div>
+        <div class="note">
+          实时预算 = 本月预算已发（<span id="rtBase">0.00</span> 元）+ 手动调整（<span id="rtAdjTxt2">0</span> 元）。
+          改这里不会动已发金额，也不会动「本月预算」本身，随时可以清零。
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">参数</div>
+        <div class="flex">
+          <div>
+            <div class="lbl" style="margin-top:0"><span>1U = ? gls</span></div>
+            <input type="number" id="cfgU" step="100" min="200">
+            <div class="note" id="uHint"></div>
+          </div>
+          <div>
+            <div class="lbl" style="margin-top:0"><span>月度封顶（元）</span></div>
+            <input type="number" id="cfgCap" step="50" min="0">
+            <div class="note">兑换比例固定 1000 gls = 1 元</div>
+          </div>
+        </div>
+        <details style="margin-top:12px">
+          <summary>分数怎么来的（全部公式）</summary>
+          <div class="body">
+            <b>单事件</b><br>
+            <code>d = min(75, 75 × (0.42 + 0.58q) × τ × M)</code><br>
+            q = 专注档 [0, .2, .45, .7, 1.0]；τ = min(1, 分钟/90)，超 90 分钟按 1+0.1·log₂(分钟/90)，上限 1.15；
+            M = clamp(0.80, 1.12, 精力乘数 × 社会乘数)。<br>
+            → 单事件永远到不了 80，这是硬保证。<br><br>
+            <b>日分</b><br>
+            <code>D₀ = d_max + (85 − d_max) × (1 − Π_{i≠max}(1 − dᵢ/100))</code><br>
+            <code>D = clamp(0, 100, D₀ + 加成 − 扣分)</code><br>
+            → 最强的那件事定地板，其余只填补剩余空间：单事件永远等于它自己的分，
+            多加事件只会加分、不会减分，也永远顶不满 85。<br>
+            → 86 分以上必须靠加成；100 需三项加成全满 + 无扣分 + 基础分接近顶满。<br><br>
+            <b>奖励</b>：分段线性、越往上斜率越缓（8 倍跨度，不是 150 倍）。<br>
+            <b>里程碑</b>：★8U / ★★20U / ★★★50U，同类第 n 次 ×0.5<sup>n−1</sup>，不进日分。
+          </div>
+        </details>
+      </div>
+
+      <div class="card" id="bgCard">
+        <div class="eyebrow">背景图</div>
+        <div class="bg-preview-box"><img id="bgPreview" alt="当前背景预览"></div>
+        <div class="row-inline">
+          <button class="ghost" id="btnBgChange" type="button">更换背景</button>
+          <button class="ghost" id="btnBgReset" type="button">恢复默认</button>
+          <button class="ghost" id="btnBgView" type="button">只看背景</button>
+          <input type="file" id="bgFile" accept="image/*" hidden>
+        </div>
+        <div class="note">
+          支持 JPG / PNG / WebP，选图后会自动压缩到 1800px 内并保存在本机，<b>不会上传</b>。
+          背景图只保存在当前设备，不包含在 JSON 备份里；换手机后需要重新选图。
+          「只看背景」里可以双指 / 滚轮缩放、拖动平移、双击复位，也能把当前背景保存成图片。
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">存档</div>
+        <div class="row-inline">
+          <button class="ghost" id="btnJson">导出完整备份 JSON</button>
+          <button class="ghost" id="btnXlsx">导出 Excel 账本</button>
+          <button class="ghost" id="btnCsv">导出 CSV</button>
+          <button class="ghost" id="btnImport">导入备份 / Excel / CSV</button>
+          <input type="file" id="fileIn" accept=".json,.xlsx,.csv,application/json" style="display:none">
+        </div>
+        <div class="note" id="storageNote">
+          数据自动保存在本机浏览器里，日常在手机上使用不需要电脑。建议隔一段时间点「导出完整备份 JSON」存进 iCloud / 文件 App；换手机或清空 Safari 数据前，也请先导出一次。
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">最近 14 天</div>
+        <table id="histTable"></table>
+      </div>
+    </section>
+
+
+    <!-- ===== 收入排行榜 ===== -->
+    <section id="tab-rank">
+      <div class="card">
+        <div class="eyebrow">账本收入榜</div>
+        <div class="chips" id="rankTabs"></div>
+        <div class="rank-summary" id="rankSummary"></div>
+        <div class="rank-list" id="rankList"></div>
+      </div>
+      <div class="card">
+        <div class="eyebrow">口径</div>
+        <div class="note">
+          收入 = 每日结算所得 + 里程碑所得，按当前参数 1U = <span id="rankU">–</span> gls 折算。
+          月榜按自然月、季榜按自然季度、年榜按自然年统计；榜内按收入从高到低排列，「当前」是你的本周期。
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 值不值得做 ===== -->
+    <section id="tab-decide">
+      <div class="card">
+        <div class="eyebrow">决策层 · 不产生任何币</div>
+        <div class="lbl"><span>长期收益</span><span class="hint">1 无关 · 5 结构性改变</span></div>
+        <div class="chips" id="decV"></div>
+        <div class="lbl"><span>不可替代性</span><span class="hint">1 谁做都行 · 5 只有此刻的你</span></div>
+        <div class="chips" id="decI"></div>
+        <div class="lbl"><span>启动阻力 / 恐惧</span><span class="hint">1 顺手 · 5 一想到就想逃</span></div>
+        <div class="chips" id="decR"></div>
+        <div class="preview" style="margin-top:18px">
+          <div class="big" style="margin-bottom:6px">判断：<b id="decVerdict" style="font-size:17px">—</b></div>
+          <div class="why" id="decWhy"></div>
+        </div>
+        <div class="note">
+          你原来工具里的「长期收益」和「不可替代性」搬到了这里。它们回答的是<b>该不该做</b>，
+          不是<b>值多少分</b>。一旦让稀缺性进入计分，1 秒的突破就能碾压 90 分钟的勤奋——这是量纲错误，不是心态问题。
+        </div>
+      </div>
+    </section>
+  
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+
+/* ============================================================
+   XLSX 读写（零依赖，用浏览器原生 deflate-raw）
+   标记块：可被 Node 抽出单独测试
+   ============================================================ */
+/*__XLSX_START__*/
+const __XLSX = (() => {
+  const CRC = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(u8) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  async function readAll(rs) {
+    const r = rs.getReader(); const parts = []; let n = 0;
+    for (;;) { const { done, value } = await r.read(); if (done) break; parts.push(value); n += value.length; }
+    const out = new Uint8Array(n); let off = 0;
+    for (const p of parts) { out.set(p, off); off += p.length; }
+    return out;
+  }
+  async function deflateRaw(u8) {
+    const cs = new CompressionStream('deflate-raw');
+    const w = cs.writable.getWriter(); w.write(u8); w.close();
+    return await readAll(cs.readable);
+  }
+  async function inflateRaw(u8) {
+    const ds = new DecompressionStream('deflate-raw');
+    const w = ds.writable.getWriter(); w.write(u8); w.close();
+    return await readAll(ds.readable);
+  }
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+
+  async function zip(files) {
+    const now = new Date();
+    const dtime = (((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF);
+    const ddate = ((((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF);
+    const locals = []; const centrals = []; let offset = 0;
+    for (const f of files) {
+      const nameB = enc.encode(f.name);
+      const comp = await deflateRaw(f.data);
+      const c = crc32(f.data);
+      const lh = new Uint8Array(30 + nameB.length);
+      const dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true);
+      dv.setUint16(4, 20, true); dv.setUint16(6, 0, true); dv.setUint16(8, 8, true);
+      dv.setUint16(10, dtime, true); dv.setUint16(12, ddate, true);
+      dv.setUint32(14, c, true); dv.setUint32(18, comp.length, true); dv.setUint32(22, f.data.length, true);
+      dv.setUint16(26, nameB.length, true); dv.setUint16(28, 0, true);
+      lh.set(nameB, 30);
+      locals.push(lh, comp);
+      const ch = new Uint8Array(46 + nameB.length);
+      const cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0, true); cv.setUint16(10, 8, true);
+      cv.setUint16(12, dtime, true); cv.setUint16(14, ddate, true);
+      cv.setUint32(16, c, true); cv.setUint32(20, comp.length, true); cv.setUint32(24, f.data.length, true);
+      cv.setUint16(28, nameB.length, true); cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true); cv.setUint16(36, 0, true); cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      ch.set(nameB, 46);
+      centrals.push(ch);
+      offset += lh.length + comp.length;
+    }
+    let cdSize = 0; for (const c of centrals) cdSize += c.length;
+    const total = offset + cdSize + 22;
+    const out = new Uint8Array(total);
+    let p = 0;
+    for (const b of locals) { out.set(b, p); p += b.length; }
+    for (const b of centrals) { out.set(b, p); p += b.length; }
+    const ev = new DataView(out.buffer);
+    ev.setUint32(p, 0x06054b50, true);
+    ev.setUint16(p + 8, files.length, true); ev.setUint16(p + 10, files.length, true);
+    ev.setUint32(p + 12, cdSize, true); ev.setUint32(p + 16, offset, true);
+    ev.setUint16(p + 20, 0, true);
+    return out;
+  }
+
+  async function unzip(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let eocd = -1;
+    const floor = Math.max(0, u8.length - 66000);
+    for (let i = u8.length - 22; i >= floor; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('不是有效的 zip / xlsx 文件');
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const out = {};
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true);
+      const csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true);
+      const elen = dv.getUint16(p + 30, true);
+      const clen = dv.getUint16(p + 32, true);
+      const lho = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      const lnlen = dv.getUint16(lho + 26, true);
+      const lelen = dv.getUint16(lho + 28, true);
+      const start = lho + 30 + lnlen + lelen;
+      const raw = u8.subarray(start, start + csize);
+      out[name] = method === 0 ? raw : await inflateRaw(raw);
+      p += 46 + nlen + elen + clen;
+    }
+    return out;
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+  function unesc(s) {
+    return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, d) => String.fromCharCode(+d))
+      .replace(/&amp;/g, '&');
+  }
+  function colName(i) {
+    let s = ''; i++;
+    while (i > 0) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); }
+    return s;
+  }
+  function colIdx(ref) {
+    let n = 0;
+    for (const ch of ref) n = n * 26 + (ch.charCodeAt(0) - 64);
+    return n - 1;
+  }
+
+  function sheetXml(rows) {
+    let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+    rows.forEach((row, ri) => {
+      x += '<row r="' + (ri + 1) + '">';
+      row.forEach((cell, ci) => {
+        const ref = colName(ci) + (ri + 1);
+        if (cell === null || cell === undefined || cell === '') return;
+        if (typeof cell === 'number' && isFinite(cell)) {
+          x += '<c r="' + ref + '"><v>' + cell + '</v></c>';
+        } else {
+          x += '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + esc(cell) + '</t></is></c>';
+        }
+      });
+      x += '</row>';
+    });
+    x += '</sheetData></worksheet>';
+    return x;
+  }
+
+  // sheets: [{name, rows:[[...]]}]  → Uint8Array
+  async function write(sheets) {
+    const files = [];
+    const ct = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
+      '<Default Extension="xml" ContentType="application/xml"/>',
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    ].join('');
+    let ctRest = '';
+    sheets.forEach((s, i) => {
+      ctRest += '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+    });
+    files.push({ name: '[Content_Types].xml', data: enc.encode(ct + ctRest + '</Types>') });
+
+    files.push({
+      name: '_rels/.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        '</Relationships>')
+    });
+
+    let wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>';
+    sheets.forEach((s, i) => {
+      wb += '<sheet name="' + esc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>';
+    });
+    wb += '</sheets></workbook>';
+    files.push({ name: 'xl/workbook.xml', data: enc.encode(wb) });
+
+    let rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+    sheets.forEach((s, i) => {
+      rels += '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>';
+    });
+    rels += '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
+    rels += '</Relationships>';
+    files.push({ name: 'xl/_rels/workbook.xml.rels', data: enc.encode(rels) });
+
+    files.push({
+      name: 'xl/styles.xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+        '<borders count="1"><border/></borders>' +
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+        '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+        '</styleSheet>')
+    });
+
+    sheets.forEach((s, i) => {
+      files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: enc.encode(sheetXml(s.rows)) });
+    });
+    return await zip(files);
+  }
+
+  function parseSheet(xml, shared) {
+    const rows = [];
+    const rowRe = /<row\b([^>]*)>([\s\S]*?)<\/row>/g;
+    let m;
+    while ((m = rowRe.exec(xml))) {
+      const rowAttrs = m[1] || '';
+      const rr = /r="(\d+)"/.exec(rowAttrs);
+      const rowIdx = rr ? parseInt(rr[1], 10) - 1 : rows.length;
+      const cells = [];
+      const cRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+      let cm;
+      let autoCol = 0;
+      while ((cm = cRe.exec(m[2]))) {
+        const attrs = cm[1] || '';
+        const inner = cm[2] || '';
+        const refM = /r="([A-Z]+)\d+"/.exec(attrs);
+        const ci = refM ? colIdx(refM[1]) : autoCol;
+        autoCol = ci + 1;
+        const tM = /t="([^"]+)"/.exec(attrs);
+        const type = tM ? tM[1] : 'n';
+        let val = '';
+        if (type === 'inlineStr') {
+          const t = /<t\b[^>]*>([\s\S]*?)<\/t>/.exec(inner);
+          val = t ? unesc(t[1]) : '';
+        } else if (type === 's') {
+          const v = /<v>([\s\S]*?)<\/v>/.exec(inner);
+          val = v ? (shared[parseInt(v[1], 10)] ?? '') : '';
+        } else if (type === 'str') {
+          const v = /<v>([\s\S]*?)<\/v>/.exec(inner);
+          val = v ? unesc(v[1]) : '';
+        } else {
+          const v = /<v>([\s\S]*?)<\/v>/.exec(inner);
+          val = v ? v[1] : '';
+        }
+        while (cells.length < ci) cells.push('');
+        cells[ci] = val;
+      }
+      while (rows.length < rowIdx) rows.push([]);
+      rows[rowIdx] = cells;
+    }
+    return rows;
+  }
+
+  // → { sheetName: rows[][] }
+  async function read(u8) {
+    const files = await unzip(u8);
+    let shared = [];
+    const ssKey = Object.keys(files).find(k => /sharedStrings\.xml$/i.test(k));
+    if (ssKey) {
+      const xml = dec.decode(files[ssKey]);
+      const re = /<si>([\s\S]*?)<\/si>/g;
+      let m;
+      while ((m = re.exec(xml))) {
+        const parts = [...m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(x => unesc(x[1]));
+        shared.push(parts.join(''));
+      }
+    }
+    const wbKey = Object.keys(files).find(k => /xl\/workbook\.xml$/i.test(k));
+    const relKey = Object.keys(files).find(k => /xl\/_rels\/workbook\.xml\.rels$/i.test(k));
+    const map = {};
+    if (wbKey && relKey) {
+      const relXml = dec.decode(files[relKey]);
+      const relRe = /<Relationship\b([^>]*)\/>/g;
+      const byId = {};
+      let rm;
+      while ((rm = relRe.exec(relXml))) {
+        const id = /Id="([^"]+)"/.exec(rm[1]);
+        const tg = /Target="([^"]+)"/.exec(rm[1]);
+        if (id && tg) byId[id[1]] = tg[1];
+      }
+      const wbXml = dec.decode(files[wbKey]);
+      const sRe = /<sheet\b([^>]*)\/>/g;
+      let sm;
+      while ((sm = sRe.exec(wbXml))) {
+        const nm = /name="([^"]*)"/.exec(sm[1]);
+        const rid = /r:id="([^"]+)"/.exec(sm[1]);
+        if (!nm || !rid) continue;
+        let target = byId[rid[1]] || '';
+        target = target.replace(/^\/?xl\//, '').replace(/^\//, '');
+        const key = Object.keys(files).find(k => {
+          const norm = k.replace(/^\/?xl\//, '');
+          return norm.toLowerCase() === target.toLowerCase();
+        });
+        if (key) map[unesc(nm[1])] = key;
+      }
+    }
+    const out = {};
+    for (const [name, key] of Object.entries(map)) {
+      out[name] = parseSheet(dec.decode(files[key]), shared);
+    }
+    if (!Object.keys(out).length) {
+      const keys = Object.keys(files).filter(k => /xl\/worksheets\/sheet\d+\.xml$/i.test(k));
+      keys.forEach((k, i) => { out['Sheet' + (i + 1)] = parseSheet(dec.decode(files[k]), shared); });
+    }
+    return out;
+  }
+
+  return { write, read, crc32, zip, unzip, parseSheet };
+})();
+/*__XLSX_END__*/
+
+/* ============================================================
+   配置与公式
+   ============================================================ */
+const KEY = 'gls_ledger_v2';
+
+const FOCUS = [
+  { n: 0, q: 0.00, t: '手机在桌面，平均不到 10 分钟切一次' },
+  { n: 1, q: 0.20, t: '被打断 ≥5 次，每次要 1 分钟以上才回神' },
+  { n: 2, q: 0.45, t: '单次连续 ≥25 分钟；只在休息时看消息' },
+  { n: 3, q: 0.70, t: '单次连续 ≥45 分钟；学累才回消息' },
+  { n: 4, q: 1.00, t: '全程无外部信息进入（飞行模式 / 物理隔离），事后不用补刷' },
+];
+const ENERGY = [
+  { n: 0, m: 0.90, t: '透支' }, { n: 1, m: 0.95, t: '偏累' },
+  { n: 2, m: 1.00, t: '一般' }, { n: 3, m: 1.05, t: '不错' }, { n: 4, m: 1.10, t: '充沛' },
+];
+const SOCIAL = [
+  { n: 0, m: 0.95, t: '几乎零接触' }, { n: 1, m: 0.97, t: '很少' },
+  { n: 2, m: 1.00, t: '正常' }, { n: 3, m: 1.03, t: '有深聊' }, { n: 4, m: 1.05, t: '高质量陪伴' },
+];
+const KINDS = ['学习', '工作 / 产出', '训练', '深度阅读', '创作', '社交 / 陪伴', '家务 / 维护', '恢复 / 休息'];
+const BADS = ['无脑刷屏', '拖延空转', '熬夜', '情绪性进食'];
+const MS_CATS = ['勇气 / 首次', '关系', '能力突破', '身份转变', '健康', '作品'];
+const MS_STARS = [
+  { n: 1, u: 8, t: '★ 突破 —— 做了此前不敢做的事' },
+  { n: 2, u: 20, t: '★★ 里程碑 —— 改变了一个结构性约束' },
+  { n: 3, u: 50, t: '★★★ 转折点 —— 回看才确认它改写了一条线' },
+];
+
+// 奖励锚点（单位 U）：越往上斜率越缓
+const REW = [[0, 0], [9, 0], [10, 0.2], [29, 0.4], [30, 0.5], [49, 0.8], [50, 0.9],
+  [69, 1.4], [70, 1.5], [79, 2.0], [80, 2.2], [89, 3.2], [90, 3.5], [99, 6.0], [100, 8.0]];
+
+const BASE = 75, PER_CAP = 75, DAY_CAP = 85, BONUS = 5, PENALTY = 5, PEN_CAP = 20;
+
+function clamp(a, b, x) { return Math.min(b, Math.max(a, x)); }
+
+function eventScore(minutes, focusN, energyN, socialN) {
+  const q = FOCUS[focusN].q;
+  const t = Math.max(1, +minutes || 0);
+  let tau = t <= 90 ? t / 90 : Math.min(1.15, 1 + 0.10 * Math.log2(t / 90));
+  tau = Math.min(tau, 1.15);
+  let M = ENERGY[energyN].m * SOCIAL[socialN].m;
+  const Mraw = M;
+  M = clamp(0.80, 1.12, M);
+  const d = Math.min(PER_CAP, BASE * (0.42 + 0.58 * q) * tau * M);
+  return { d, q, tau, M, Mraw };
+}
+
+function rewardU(s) {
+  if (s <= 0) return 0;
+  for (let i = 1; i < REW.length; i++) {
+    if (s <= REW[i][0]) {
+      const [x0, y0] = REW[i - 1], [x1, y1] = REW[i];
+      if (x1 === x0) return y1;
+      return y0 + (y1 - y0) * (s - x0) / (x1 - x0);
+    }
+  }
+  return REW[REW.length - 1][1];
+}
+
+/* ============================================================
+   存储
+   ============================================================ */
+function todayStr(d) {
+  const x = d || new Date();
+  return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+const SEED_DB = {"v":2,"cfg":{"uGls":40000,"rate":1000,"monthCapYuan":3000,"budgetAdj":-1123},"events":[{"id":"seed-e-01","date":"2026-11-12","time":"14:28","kind":"学习","minutes":120,"focus":2,"energy":4,"social":4,"note":"","d":59.58,"ts":1794464880000},{"id":"seed-e-02","date":"2026-11-13","time":"22:53","kind":"训练","minutes":30,"focus":3,"energy":4,"social":4,"note":"","d":23.13,"ts":1794581580001},{"id":"seed-e-03","date":"2026-11-13","time":"22:54","kind":"工作 / 产出","minutes":90,"focus":0,"energy":2,"social":2,"note":"","d":31.5,"ts":1794581640002},{"id":"seed-e-04","date":"2026-11-14","time":"21:29","kind":"学习","minutes":120,"focus":4,"energy":4,"social":4,"note":"","d":75.0,"ts":1794662940003},{"id":"seed-e-05","date":"2026-11-14","time":"21:31","kind":"学习","minutes":30,"focus":2,"energy":4,"social":4,"note":"","d":19.07,"ts":1794663060004},{"id":"seed-e-06","date":"2026-11-14","time":"20:09","kind":"学习","minutes":120,"focus":2,"energy":2,"social":2,"note":"","d":53.19,"ts":1794658140005},{"id":"seed-e-07","date":"2026-11-26","time":"11:14","kind":"学习","minutes":45,"focus":4,"energy":2,"social":3,"note":"","d":38.63,"ts":1795662840006},{"id":"seed-e-08","date":"2026-12-01","time":"22:59","kind":"学习","minutes":90,"focus":1,"energy":3,"social":3,"note":"","d":43.48,"ts":1796137140007},{"id":"seed-e-09","date":"2026-12-01","time":"23:00","kind":"学习","minutes":120,"focus":4,"energy":4,"social":4,"note":"","d":75.0,"ts":1796137200008},{"id":"seed-e-10","date":"2026-12-01","time":"23:00","kind":"学习","minutes":90,"focus":2,"energy":2,"social":2,"note":"","d":51.08,"ts":1796137200009},{"id":"seed-e-11","date":"2026-12-02","time":"23:00","kind":"学习","minutes":70,"focus":4,"energy":4,"social":4,"note":"","d":65.33,"ts":1796223600010},{"id":"seed-e-12","date":"2026-12-02","time":"23:01","kind":"学习","minutes":60,"focus":4,"energy":4,"social":4,"note":"","d":56.0,"ts":1796223660011},{"id":"seed-e-13","date":"2026-12-02","time":"23:02","kind":"学习","minutes":120,"focus":2,"energy":2,"social":2,"note":"","d":53.19,"ts":1796223720012},{"id":"seed-e-14","date":"2026-12-02","time":"23:02","kind":"学习","minutes":30,"focus":0,"energy":2,"social":2,"note":"","d":10.5,"ts":1796223720013},{"id":"seed-e-15","date":"2026-12-02","time":"23:02","kind":"学习","minutes":60,"focus":4,"energy":4,"social":4,"note":"","d":56.0,"ts":1796223720014},{"id":"seed-e-16","date":"2026-12-03","time":"23:37","kind":"学习","minutes":90,"focus":3,"energy":3,"social":3,"note":"","d":67.0,"ts":1796312220015},{"id":"seed-e-17","date":"2026-12-03","time":"23:38","kind":"学习","minutes":90,"focus":3,"energy":3,"social":3,"note":"","d":67.0,"ts":1796312280016},{"id":"seed-e-18","date":"2026-12-03","time":"23:39","kind":"学习","minutes":30,"focus":4,"energy":4,"social":4,"note":"","d":28.0,"ts":1796312340017},{"id":"seed-e-19","date":"2026-12-07","time":"12:59","kind":"学习","minutes":360,"focus":2,"energy":3,"social":3,"note":"","d":63.52,"ts":1796619540018},{"id":"seed-e-20","date":"2026-12-07","time":"18:33","kind":"学习","minutes":90,"focus":4,"energy":4,"social":4,"note":"","d":75.0,"ts":1796639580019},{"id":"seed-e-21","date":"2026-12-07","time":"18:34","kind":"学习","minutes":90,"focus":4,"energy":4,"social":4,"note":"","d":75.0,"ts":1796639640020},{"id":"seed-e-22","date":"2026-12-07","time":"18:34","kind":"学习","minutes":90,"focus":4,"energy":4,"social":4,"note":"","d":75.0,"ts":1796639640021},{"id":"seed-e-23","date":"2026-12-15","time":"18:34","kind":"学习","minutes":90,"focus":4,"energy":4,"social":4,"note":"","d":75.0,"ts":1797330840022},{"id":"seed-e-24","date":"2026-12-20","time":"14:35","kind":"学习","minutes":90,"focus":4,"energy":4,"social":4,"note":"","d":75.0,"ts":1797748500023},{"id":"seed-e-25","date":"2026-12-20","time":"14:35","kind":"学习","minutes":60,"focus":4,"energy":4,"social":4,"note":"","d":56.0,"ts":1797748500024}],"bads":[],"ms":[{"id":"seed-m-01","date":"2026-11-12","title":"第一次举手回答","cat":"勇气 / 首次","stars":3,"gls":100000,"note":"","ts":1794412800000},{"id":"seed-m-02","date":"2026-11-14","title":"首次争取自己应该争取的钱，争取本来就属于自己的东西，能力摆在那里，前辈们开出一条先例，我走上去了","cat":"勇气 / 首次","stars":3,"gls":1750000,"note":"","ts":1794585600001},{"id":"seed-m-03","date":"2026-12-07","title":"正确休息，且帮自己干了洗头这种琐事，最重要的是真正休息到了","cat":"能力突破","stars":1,"gls":560000,"note":"","ts":1796572800002},{"id":"seed-m-04","date":"2026-12-20","title":"系统复习药理学，不再像之前一样复习到考试前一秒，而是打好提前枪","cat":"能力突破","stars":2,"gls":400000,"note":"","ts":1797696000003}],"flags":{},"reveal":false};
+
+const DEFAULT_DB = () => ({
+  v: 2,
+  cfg: { uGls: 2000, rate: 1000, monthCapYuan: 300, budgetAdj: 0 },
+  events: [], bads: [], ms: [],
+  flags: {},   // date -> {cross, output}
+  reveal: false,
+});
+
+function seedDB() {
+  const o = JSON.parse(JSON.stringify(SEED_DB));
+  return Object.assign(DEFAULT_DB(), o, { cfg: Object.assign(DEFAULT_DB().cfg, o.cfg || {}) });
+}
+
+let DB = load();
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return seedDB();
+    const o = JSON.parse(raw);
+    return Object.assign(DEFAULT_DB(), o, { cfg: Object.assign(DEFAULT_DB().cfg, o.cfg || {}) });
+  } catch (e) { return seedDB(); }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(DB)); }
+  catch (e) { toast('本地存储失败：' + e.message); }
+}
+
+/* ============================================================
+   日结计算
+   ============================================================ */
+function dayD0(date) {
+  const evs = DB.events.filter(e => e.date === date);
+  if (!evs.length) return 0;
+  const ds = evs.map(e => e.d).sort((a, b) => b - a);
+  const top = ds[0];
+  // 最强的那件事定地板；其余事件只能填补「地板 → 日封顶」之间的剩余空间，
+  // 所以单事件 = 它自己的分，多事件永远不会让分数下降，也永远顶不满。
+  let prod = 1;
+  for (let i = 1; i < ds.length; i++) prod *= (1 - Math.min(ds[i], DAY_CAP) / 100);
+  return Math.min(DAY_CAP, top + (DAY_CAP - top) * (1 - prod));
+}
+function autoFlags(date) {
+  const evs = DB.events.filter(e => e.date === date);
+  const byKind = {};
+  for (const e of evs) if (e.d >= 50) byKind[e.kind] = true;
+  const cross = Object.keys(byKind).length >= 2;
+  const f = DB.flags[date] || {};
+  // 外部产出必须有证据（至少 2 个字），否则不算
+  const output = !!(f.output && String(f.outputNote || '').trim().length >= 2);
+  return { cross, output, outputNote: String(f.outputNote || '') };
+}
+function streakBefore(date) {
+  let n = 0;
+  const d = new Date(date + 'T00:00:00');
+  for (let i = 1; i <= 400; i++) {
+    const p = new Date(d); p.setDate(d.getDate() - i);
+    const ps = todayStr(p);
+    if (dayD0(ps) >= 60) n++;
+    else break;
+  }
+  return n;
+}
+function dayCalc(date) {
+  const D0 = dayD0(date);
+  const f = autoFlags(date);
+  const st = streakBefore(date);
+  const bCross = f.cross ? BONUS : 0;
+  const bOut = f.output ? BONUS : 0;
+  const bStreak = st >= 6 ? BONUS : 0;
+  const B = bCross + bOut + bStreak;
+  const bads = DB.bads.filter(b => b.date === date);
+  const P = Math.min(PEN_CAP, bads.length * PENALTY);
+  let D = clamp(0, 100, D0 + B - P);
+  const perfect = (D0 >= DAY_CAP - 0.5 && B === 15 && P === 0);
+  if (!perfect && D >= 100) D = 99.9;
+  return { D0, B, P, D, bCross, bOut, bStreak, streak: st, perfect, outputNote: f.outputNote };
+}
+
+function monthKey(date) { return date.slice(0, 7); }
+function monthTotalGls(mk) {
+  let g = 0;
+  const days = new Set(DB.events.filter(e => monthKey(e.date) === mk).map(e => e.date));
+  for (const d of days) g += rewardU(dayCalc(d).D) * DB.cfg.uGls;
+  for (const m of DB.ms) if (monthKey(m.date) === mk) g += m.gls;
+  return g;
+}
+
+/* ============================================================
+   收入排行榜（月 / 季 / 年）
+   ============================================================ */
+function rankKey(date, mode) {
+  if (mode === 'month') return date.slice(0, 7);
+  if (mode === 'quarter') {
+    const y = date.slice(0, 4);
+    const q = Math.floor(((+date.slice(5, 7)) - 1) / 3) + 1;
+    return y + '-Q' + q;
+  }
+  return date.slice(0, 4);
+}
+function rankLabel(key, mode) {
+  if (mode === 'month') {
+    const p = key.split('-');
+    return p[0] + '年' + (+p[1]) + '月';
+  }
+  if (mode === 'quarter') {
+    const p = key.split('-Q');
+    return p[0] + '年 第' + p[1] + '季度';
+  }
+  return key + '年';
+}
+function buildRanking(mode) {
+  const map = new Map();
+  const touch = key => {
+    let p = map.get(key);
+    if (!p) {
+      p = { key, gls: 0, daily: 0, msGls: 0, days: new Set(), events: 0, ms: 0 };
+      map.set(key, p);
+    }
+    return p;
+  };
+  const dates = new Set();
+  for (const e of DB.events) {
+    const p = touch(rankKey(e.date, mode));
+    p.events++;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(e.date)) dates.add(e.date);
+  }
+  for (const d of dates) {
+    const p = touch(rankKey(d, mode));
+    const g = rewardU(dayCalc(d).D) * DB.cfg.uGls;
+    p.daily += g;
+    p.gls += g;
+    p.days.add(d);
+  }
+  for (const m of DB.ms) {
+    const p = touch(rankKey(m.date, mode));
+    p.ms++;
+    p.msGls += (+m.gls || 0);
+    p.gls += (+m.gls || 0);
+  }
+  // 始终显示当前周期（即使还没有收入），方便对照
+  touch(rankKey(today, mode));
+  return [...map.values()].sort((a, b) => b.gls - a.gls || b.key.localeCompare(a.key));
+}
+function renderRank() {
+  const tabs = document.getElementById('rankTabs');
+  if (!tabs) return;
+  const modes = [['month', '月榜'], ['quarter', '季榜'], ['year', '年榜']];
+  tabs.innerHTML = modes.map(function (x) {
+    return '<button class="chip' + (S.rankMode === x[0] ? ' on' : '') + '" data-rank="' + x[0] + '">' + x[1] + '</button>';
+  }).join('');
+
+  const list = buildRanking(S.rankMode);
+  const total = list.reduce(function (s, p) { return s + p.gls; }, 0);
+  const uEl = document.getElementById('rankU');
+  if (uEl) uEl.textContent = (+DB.cfg.uGls).toLocaleString();
+  document.getElementById('rankSummary').innerHTML = list.length
+    ? '共 <b>' + list.length + '</b> 个周期 · 累计 <b>' + Math.round(total).toLocaleString() + '</b> gls ≈ <b>¥' + (total / DB.cfg.rate).toFixed(2) + '</b>'
+    : '还没有收入记录，先去「记一笔」建立你的第一条账本收入。';
+  const box = document.getElementById('rankList');
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">暂无排行榜数据</div>';
+    return;
+  }
+  const top = Math.max.apply(null, list.map(function (p) { return p.gls; }).concat([1]));
+  const cur = rankKey(today, S.rankMode);
+  box.innerHTML = list.map(function (p, i) {
+    const badge = i === 0 ? ' gold' : i === 1 ? ' silver' : i === 2 ? ' bronze' : '';
+    const isCur = p.key === cur;
+    const pct = p.gls > 0 ? Math.max(3, Math.round(p.gls / top * 100)) : 0;
+    return '<div class="rank-item' + (i < 3 ? ' top' : '') + '">' +
+      '<div class="rank-no' + badge + '">' + (i + 1) + '</div>' +
+      '<div class="rank-main">' +
+        '<div class="rank-label">' + rankLabel(p.key, S.rankMode) + (isCur ? '<span class="rank-cur">当前</span>' : '') + '</div>' +
+        '<div class="rank-sub">' + p.days.size + ' 天 · ' + p.events + ' 次事件 · ' + p.ms + ' 个里程碑</div>' +
+        '<div class="rank-split">日常 ' + Math.round(p.daily).toLocaleString() + ' · 里程碑 ' + Math.round(p.msGls).toLocaleString() + ' gls</div>' +
+        '<div class="rank-bar"><span style="width:' + pct + '%"></span></div>' +
+      '</div>' +
+      '<div class="rank-val">' +
+        '<div class="rank-gls">' + Math.round(p.gls).toLocaleString() + '</div>' +
+        '<div class="rank-unit">gls</div>' +
+        '<div class="rank-yuan">≈ ¥' + (p.gls / DB.cfg.rate).toFixed(2) + '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+/* ============================================================
+   状态
+   ============================================================ */
+const S = { rankMode: 'month', kind: '学习', minutes: 90, focus: 3, energy: 3, social: 3, msCat: '勇气 / 首次', msStar: 2, decV: 3, decI: 3, decR: 3 };
+const today = todayStr();
+
+/* ============================================================
+   小工具
+   ============================================================ */
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1900);
+}
+function fmtU(u) { return (Math.round(u * 100) / 100).toFixed(2); }
+function fmtMoney(u) { return ((u * DB.cfg.uGls) / DB.cfg.rate).toFixed(2); }
+function money(u) { return DB.reveal ? fmtMoney(u) + ' 元' : '••••'; }
+function esc2(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function chipRow(el, items, activeKey, onPick, keyOf, labelOf) {
+  el.innerHTML = '';
+  items.forEach(it => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (keyOf(it) === activeKey ? ' on' : '');
+    b.textContent = labelOf(it);
+    b.onclick = () => onPick(keyOf(it));
+    el.appendChild(b);
+  });
+}
+
+/* ============================================================
+   渲染：记一笔
+   ============================================================ */
+function renderAdd() {
+  const kc = document.getElementById('kindChips');
+  kc.innerHTML = '';
+  KINDS.forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (S.kind === k ? ' on' : '');
+    b.textContent = k;
+    b.onclick = () => { S.kind = k; renderAdd(); };
+    kc.appendChild(b);
+  });
+
+  const fo = document.getElementById('focusOpts');
+  fo.innerHTML = '';
+  FOCUS.forEach(f => {
+    const d = document.createElement('div');
+    d.className = 'opt' + (S.focus === f.n ? ' on' : '');
+    d.innerHTML = '<div class="n">' + f.n + '</div><div class="tx">' + f.t + '</div>';
+    d.onclick = () => { S.focus = f.n; renderAdd(); };
+    fo.appendChild(d);
+  });
+
+  chipRow(document.getElementById('energyChips'), ENERGY, S.energy,
+    v => { S.energy = v; renderAdd(); }, x => x.n, x => x.t + ' ×' + x.m.toFixed(2));
+  chipRow(document.getElementById('socialChips'), SOCIAL, S.social,
+    v => { S.social = v; renderAdd(); }, x => x.n, x => x.t + ' ×' + x.m.toFixed(2));
+
+  document.getElementById('minutes').value = S.minutes;
+  updatePreview();
+}
+
+function updatePreview() {
+  const r = eventScore(S.minutes, S.focus, S.energy, S.social);
+  document.getElementById('prevD').textContent = r.d.toFixed(1);
+  document.getElementById('prevWhy').textContent =
+    '75 × (0.42+0.58×' + r.q.toFixed(2) + ') × ' + r.tau.toFixed(2) + ' × ' + r.M.toFixed(3) +
+    '  →  ' + r.d.toFixed(1) + '（硬顶 75）';
+}
+
+/* ============================================================
+   渲染：今日
+   ============================================================ */
+function renderToday() {
+  document.getElementById('todayDate').textContent = today;
+  const c = dayCalc(today);
+  document.getElementById('dayD').textContent = c.D.toFixed(1);
+  const parts = ['基础 ' + c.D0.toFixed(1)];
+  if (c.bCross) parts.push('跨领域 +5');
+  if (c.bOut) parts.push('外部产出 +5');
+  if (c.bStreak) parts.push('连续达标 +5');
+  if (c.P) parts.push('扣分 −' + c.P);
+  document.getElementById('dayBreak').textContent =
+    parts.join(' · ') + (c.perfect ? ' · 天时地利人和' : '');
+  document.getElementById('dayMoney').textContent = money(rewardU(c.D));
+  document.getElementById('toggleMoney').textContent = DB.reveal ? '隐藏' : '显示';
+
+  const bar = document.getElementById('dayBar');
+  bar.firstElementChild.style.width = c.D + '%';
+  bar.classList.toggle('cap', c.D >= DAY_CAP);
+
+  // 事件表
+  const evs = DB.events.filter(e => e.date === today).sort((a, b) => b.ts - a.ts);
+  const t = document.getElementById('evTable');
+  if (!evs.length) { t.innerHTML = '<tr><td class="empty">还没有记录</td></tr>'; }
+  else {
+    t.innerHTML = '<tr><th>时间</th><th>类别</th><th>时长</th><th>专注</th><th style="text-align:right">分</th><th></th></tr>' +
+      evs.map(e => '<tr><td>' + e.time + '</td><td>' + esc2(e.kind) +
+        (e.note ? '<br><span style="font-size:11px;color:var(--faint)">' + esc2(e.note) + '</span>' : '') +
+        '</td><td>' + e.minutes + '′</td><td>' + e.focus + ' 档</td>' +
+        '<td class="n">' + e.d.toFixed(1) + '</td>' +
+        '<td><span class="del" data-del="' + e.id + '">×</span></td></tr>').join('');
+  }
+
+  document.getElementById('fCross').checked = c.bCross;
+  document.getElementById('fCross').disabled = true;
+  document.getElementById('fOutput').checked = !!c.bOut;
+  document.getElementById('fStreak').checked = !!c.bStreak;
+  document.getElementById('fStreak').disabled = true;
+  const on = document.getElementById('fOutputNote');
+  on.style.display = document.getElementById('fOutput').checked ? '' : 'none';
+  on.value = c.outputNote;
+
+  // 扣分（点一下就记一次）
+  const bc = document.getElementById('badChips');
+  bc.innerHTML = '';
+  BADS.forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'chip tiny';
+    b.textContent = '+ ' + k;
+    b.dataset.bad = k;
+    bc.appendChild(b);
+  });
+  const bads = DB.bads.filter(b => b.date === today);
+  const bt = document.getElementById('badTable');
+  if (!bads.length) bt.innerHTML = '';
+  else bt.innerHTML = bads.map(b => '<tr><td>' + esc2(b.kind) + '</td><td class="n">−5</td>' +
+    '<td><span class="del" data-delbad="' + b.id + '">×</span></td></tr>').join('');
+}
+
+/* ============================================================
+   渲染：里程碑
+   ============================================================ */
+function msCount(cat) { return DB.ms.filter(m => m.cat === cat).length; }
+function msGls(stars, cat) {
+  const base = MS_STARS.find(s => s.n === stars).u * DB.cfg.uGls;
+  const n = msCount(cat);
+  const f = Math.pow(0.5, n);
+  return Math.round(base * f);
+}
+function renderMs() {
+  chipRow(document.getElementById('msCatChips'), MS_CATS, S.msCat,
+    v => { S.msCat = v; renderMs(); }, x => x, x => x + (msCount(x) ? '（已 ' + msCount(x) + '）' : ''));
+
+  const so = document.getElementById('msStarOpts');
+  so.innerHTML = '';
+  MS_STARS.forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'opt' + (S.msStar === s.n ? ' on' : '');
+    d.innerHTML = '<div class="n">' + s.n + '</div><div class="tx">' + s.t + '</div>';
+    d.onclick = () => { S.msStar = s.n; renderMs(); };
+    so.appendChild(d);
+  });
+
+  const g = msGls(S.msStar, S.msCat);
+  document.getElementById('msGls').textContent = g.toLocaleString();
+  const n = msCount(S.msCat);
+  document.getElementById('msWhy').textContent =
+    '基准 ' + MS_STARS.find(s => s.n === S.msStar).u + 'U × 0.5^' + n +
+    ' = ' + (g / DB.cfg.uGls).toFixed(2) + 'U = ' + (g / DB.cfg.rate).toFixed(2) + ' 元';
+
+  const t = document.getElementById('msTable');
+  const rows = DB.ms.slice().sort((a, b) => b.ts - a.ts);
+  if (!rows.length) { t.innerHTML = '<tr><td class="empty">还没有里程碑</td></tr>'; return; }
+  t.innerHTML = '<tr><th>日期</th><th>内容</th><th>类别</th><th style="text-align:right">币</th><th></th></tr>' +
+    rows.map(m => '<tr><td>' + m.date.slice(5) + '</td><td>' + esc2(m.title) +
+      '<br><span style="font-size:11px;color:var(--faint)">' + '★'.repeat(m.stars) + '</span></td>' +
+      '<td>' + esc2(m.cat) + '</td><td class="n">' + m.gls.toLocaleString() + '</td>' +
+      '<td><span class="del" data-delms="' + m.id + '">×</span></td></tr>').join('');
+}
+
+/* ============================================================
+   渲染：账本
+   ============================================================ */
+function renderRT(syncInput, usedYuanArg) {
+  const usedYuan = (usedYuanArg != null) ? usedYuanArg
+    : monthTotalGls(monthKey(today)) / DB.cfg.rate;
+  const cap = +DB.cfg.monthCapYuan || 0;
+  const adj = +DB.cfg.budgetAdj || 0;
+  // 实时预算 = 本月已发 + 手动调整
+  const rtVal = usedYuan + adj;
+
+  const numEl = document.getElementById('rtCap');
+  numEl.textContent = rtVal.toFixed(2);
+  numEl.style.color = rtVal < 0 ? 'var(--bad)' : 'var(--ink)';
+
+  document.getElementById('rtUsed').textContent = usedYuan.toFixed(2);
+  document.getElementById('rtAdjTxt').textContent = (adj > 0 ? '+' : '') + adj;
+  document.getElementById('rtAdjTxt2').textContent = (adj > 0 ? '+' : '') + adj;
+  document.getElementById('rtBase').textContent = usedYuan.toFixed(2);
+
+  const tip = document.getElementById('rtLeft');
+  if (rtVal < 0) {
+    tip.textContent = '已超支 ' + (-rtVal).toFixed(2) + ' 元';
+    tip.style.color = 'var(--bad)';
+  } else {
+    const pct = cap > 0 ? Math.round(rtVal / cap * 100) : 0;
+    tip.textContent = '占本月预算 ' + pct + '%（封顶 ' + cap + ' 元）';
+    tip.style.color = 'var(--acc2)';
+  }
+
+  const rb = document.getElementById('rtBar');
+  rb.firstElementChild.style.width = cap > 0 ? Math.min(100, Math.max(0, rtVal / cap * 100)) + '%' : '0%';
+  rb.classList.toggle('cap', rtVal > cap);
+
+  if (syncInput) document.getElementById('cfgAdj').value = adj;
+}
+
+function renderBook() {
+  const mk = monthKey(today);
+  const usedGls = monthTotalGls(mk);
+  const usedYuan = usedGls / DB.cfg.rate;
+  const cap = DB.cfg.monthCapYuan;
+  document.getElementById('mUsed').textContent = usedYuan.toFixed(2);
+  document.getElementById('mCap').textContent = cap;
+  document.getElementById('mPct').textContent = cap > 0 ? Math.round(usedYuan / cap * 100) + '%' : '–';
+  const over = Math.max(0, usedYuan - cap);
+  document.getElementById('mPool').textContent = over > 0 ? '缓冲池挂账 ' + over.toFixed(2) + ' 元（本月不发）' : '';
+  const mb = document.getElementById('mBar');
+  mb.firstElementChild.style.width = cap > 0 ? Math.min(100, usedYuan / cap * 100) + '%' : '0%';
+  mb.classList.toggle('cap', usedYuan > cap);
+
+  renderRT(true, usedYuan);
+
+  document.getElementById('cfgU').value = DB.cfg.uGls;
+  document.getElementById('cfgCap').value = DB.cfg.monthCapYuan;
+  document.getElementById('uHint').textContent = '1U = ' + DB.cfg.uGls + ' gls = ' + (DB.cfg.uGls / DB.cfg.rate).toFixed(2) + ' 元';
+
+  // 近 14 天
+  const rows = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const ds = todayStr(d);
+    const c = dayCalc(ds);
+    rows.push({ ds, c, u: rewardU(c.D) });
+  }
+  const t = document.getElementById('histTable');
+  t.innerHTML = '<tr><th>日期</th><th>事件</th><th style="text-align:right">日分</th><th style="text-align:right">U</th></tr>' +
+    rows.map(r => {
+      const n = DB.events.filter(e => e.date === r.ds).length;
+      return '<tr><td>' + r.ds.slice(5) + '</td><td>' + (n || '—') + '</td>' +
+        '<td class="n">' + (n ? r.c.D.toFixed(1) : '—') + '</td>' +
+        '<td class="n">' + (n ? fmtU(r.u) : '—') + '</td></tr>';
+    }).join('');
+
+  // 头部
+  let week = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const ds = todayStr(d);
+    week += rewardU(dayCalc(ds).D);
+  }
+  document.getElementById('hWeek').textContent = fmtU(week);
+  document.getElementById('hMonth').textContent = usedYuan.toFixed(0);
+}
+
+/* ============================================================
+   渲染：决策层
+   ============================================================ */
+function renderDecide() {
+  const mk = (el, key, hint) => {
+    const box = document.getElementById(el);
+    box.innerHTML = '';
+    [1, 2, 3, 4, 5].forEach(v => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (S[key] === v ? ' on' : '');
+      b.textContent = v;
+      b.onclick = () => { S[key] = v; renderDecide(); };
+      box.appendChild(b);
+    });
+  };
+  mk('decV', 'decV'); mk('decI', 'decI'); mk('decR', 'decR');
+
+  const V = S.decV * S.decI, R = S.decR;
+  let verdict, why;
+  if (V >= 12 && R >= 4) {
+    verdict = '高价值 · 高阻力 → 拆到 2 分钟';
+    why = '值得做，但别指望意志力。只承诺「打开 / 说第一句 / 写第一行」，剩下的让惯性接手。';
+  } else if (V >= 12 && R <= 3) {
+    verdict = '高价值 · 低阻力 → 现在就做';
+    why = '这种组合是稀缺的，通常有时间窗。别排进待办，直接插进今天。';
+  } else if (V < 12 && R >= 4) {
+    verdict = '低价值 · 高阻力 → 删掉或外包';
+    why = '难且不值。它大概率只是「看起来该做」。删掉不需要理由，保留才需要。';
+  } else {
+    verdict = '低价值 · 低阻力 → 批量处理';
+    why = '别单独占一个时间块。攒一批 15 分钟处理掉，或者干脆不做。';
+  }
+  document.getElementById('decVerdict').textContent = verdict;
+  document.getElementById('decWhy').textContent = '价值 ' + V + '/25 · 阻力 ' + R + '/5　' + why +
+    '（注意：这里不产生任何 gls）';
+}
+
+/* ============================================================
+   总渲染
+   ============================================================ */
+function renderAll() { renderAdd(); renderToday(); renderMs(); renderBook(); renderRank(); renderDecide(); }
+
+/* ============================================================
+   导出
+   ============================================================ */
+function buildSheets() {
+  const evRows = [['日期', '时间', '类别', '分钟', '专注档', '精力档', '社会档', '单项分', '备注']];
+  DB.events.slice().sort((a, b) => a.date.localeCompare(b.date) || a.ts - b.ts).forEach(e => {
+    evRows.push([e.date, e.time, e.kind, e.minutes, e.focus, e.energy, e.social, +e.d.toFixed(2), e.note || '']);
+  });
+
+  const msRows = [['日期', '内容', '类别', '星级', '币', '备注']];
+  DB.ms.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(m => {
+    msRows.push([m.date, m.title, m.cat, m.stars, m.gls, m.note || '']);
+  });
+
+  const dayRows = [['日期', '事件数', '基础分D0', '加成', '扣分', '日分', 'U', 'gls', '元']];
+  const dates = [...new Set(DB.events.map(e => e.date))].sort();
+  dates.forEach(ds => {
+    const c = dayCalc(ds);
+    const n = DB.events.filter(e => e.date === ds).length;
+    const u = rewardU(c.D);
+    dayRows.push([ds, n, +c.D0.toFixed(2), c.B, c.P, +c.D.toFixed(2), +u.toFixed(3),
+      Math.round(u * DB.cfg.uGls), +((u * DB.cfg.uGls) / DB.cfg.rate).toFixed(2)]);
+  });
+
+  const usedNow = +(monthTotalGls(monthKey(today)) / DB.cfg.rate).toFixed(2);
+  const adjNow = +DB.cfg.budgetAdj || 0;
+  const info = [
+    ['GLS 价值账本 v2'],
+    ['导出时间', new Date().toLocaleString('zh-CN')],
+    [''],
+    ['参数'],
+    ['1U (gls)', DB.cfg.uGls],
+    ['兑换比例', '1000 gls = 1 元'],
+    ['月度封顶(元)', DB.cfg.monthCapYuan],
+    ['本月已发(元)', usedNow],
+    ['手动调整(元)', adjNow],
+    ['实时预算(元)', +(usedNow + adjNow).toFixed(2)],
+    [''],
+    ['公式'],
+    ['单事件', 'd = min(75, 75 × (0.42+0.58q) × τ × M)'],
+    ['日分', 'D₀ = d_max + (85 − d_max) × (1 − Π_{i≠max}(1 − dᵢ/100))'],
+    ['日总分', 'D = clamp(0,100, D₀ + 加成 − 扣分)'],
+    ['奖励', '分段线性，0→8U，越往上斜率越缓'],
+    ['里程碑', '★8U / ★★20U / ★★★50U，同类第 n 次 ×0.5^(n-1)，不进日分'],
+  ];
+
+  return [
+    { name: '事件', rows: evRows },
+    { name: '日结', rows: dayRows },
+    { name: '里程碑', rows: msRows },
+    { name: '说明', rows: info },
+  ];
+}
+
+async function exportXlsx() {
+  try {
+    const bytes = await __XLSX.write(buildSheets());
+    download(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      'gls账本_' + today + '.xlsx');
+    toast('已导出 xlsx');
+  } catch (e) { toast('导出失败：' + e.message); }
+}
+function exportCsv() {
+  const lines = [];
+  for (const s of buildSheets()) {
+    lines.push('# ' + s.name);
+    s.rows.forEach(r => lines.push(r.map(c => {
+      const t = String(c == null ? '' : c);
+      return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+    }).join(',')));
+    lines.push('');
+  }
+  download(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'gls账本_' + today + '.csv');
+  toast('已导出 CSV（Excel 可直接打开）');
+}
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+/* ============================================================
+   完整备份（JSON）：事件、里程碑、扣分、每日标记与参数
+   ============================================================ */
+function exportJson() {
+  const blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json;charset=utf-8' });
+  download(blob, 'gls完整备份_' + today + '.json');
+  toast('已导出完整备份 JSON');
+}
+function normalizeDB(o) {
+  const def = DEFAULT_DB();
+  const out = Object.assign(def, o || {});
+  out.cfg = Object.assign(DEFAULT_DB().cfg, (o && o.cfg) || {});
+  out.events = Array.isArray(o && o.events) ? o.events : [];
+  out.bads = Array.isArray(o && o.bads) ? o.bads : [];
+  out.ms = Array.isArray(o && o.ms) ? o.ms : [];
+  out.flags = (o && o.flags && typeof o.flags === 'object') ? o.flags : {};
+  out.reveal = !!(o && o.reveal);
+  return out;
+}
+function importJsonText(text) {
+  let o;
+  try { o = JSON.parse(text); } catch (e) { toast('备份文件不是有效的 JSON'); return; }
+  if (!o || typeof o !== 'object' || !Array.isArray(o.events)) {
+    toast('这不是 GLS 账本的完整备份'); return;
+  }
+  const n = o.events.length, m = Array.isArray(o.ms) ? o.ms.length : 0;
+  if (!confirm('将用这个备份覆盖本机当前数据：事件 ' + n + ' 条，里程碑 ' + m + ' 条。\n\n确定恢复吗？')) return;
+  DB = normalizeDB(o);
+  save(); renderAll();
+  toast('已恢复备份：事件 ' + DB.events.length + ' 条，里程碑 ' + DB.ms.length + ' 条');
+}
+
+/* ============================================================
+   导入
+   ============================================================ */
+function rowsToObjects(rows) {
+  if (!rows || !rows.length) return [];
+  const head = rows[0].map(x => String(x || '').trim());
+  return rows.slice(1).filter(r => r && r.some(c => String(c || '').trim() !== '')).map(r => {
+    const o = {};
+    head.forEach((h, i) => { o[h] = r[i]; });
+    return o;
+  });
+}
+
+function importRecords(events, ms) {
+  let ne = 0, nm = 0;
+  const seenE = new Set(DB.events.map(e => e.date + '|' + e.time + '|' + e.kind + '|' + e.minutes));
+  for (const o of events) {
+    const date = String(o['日期'] || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const key = date + '|' + (o['时间'] || '') + '|' + (o['类别'] || '') + '|' + (o['分钟'] || '');
+    if (seenE.has(key)) continue;
+    seenE.add(key);
+    DB.events.push({
+      id: uid(), date, time: String(o['时间'] || '00:00'),
+      kind: String(o['类别'] || '学习'), minutes: +o['分钟'] || 0,
+      focus: clamp(0, 4, +o['专注档'] || 0), energy: clamp(0, 4, +o['精力档'] || 2),
+      social: clamp(0, 4, +o['社会档'] || 2), note: String(o['备注'] || ''),
+      d: +o['单项分'] || 0, ts: new Date(date + 'T00:00:00').getTime() + ne,
+    });
+    ne++;
+  }
+  const seenM = new Set(DB.ms.map(m => m.date + '|' + m.title));
+  for (const o of ms) {
+    const date = String(o['日期'] || '').trim();
+    const title = String(o['内容'] || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !title) continue;
+    if (seenM.has(date + '|' + title)) continue;
+    seenM.add(date + '|' + title);
+    DB.ms.push({
+      id: uid(), date, title, cat: String(o['类别'] || '勇气 / 首次'),
+      stars: clamp(1, 3, +o['星级'] || 1), gls: +o['币'] || 0, note: String(o['备注'] || ''),
+      ts: new Date(date + 'T00:00:00').getTime() + nm,
+    });
+    nm++;
+  }
+  save(); renderAll();
+  toast('导入完成：事件 ' + ne + ' 条，里程碑 ' + nm + ' 条');
+}
+
+async function handleFile(file) {
+  const name = file.name.toLowerCase();
+  try {
+    if (name.endsWith('.json')) {
+      const text = await file.text();
+      importJsonText(text);
+      return;
+    }
+    if (name.endsWith('.csv')) {
+      const text = await file.text();
+      const lines = text.replace(/^\ufeff/, '').split(/\r?\n/);
+      const blocks = []; let cur = null;
+      for (const ln of lines) {
+        if (ln.startsWith('#')) { cur = []; blocks.push({ name: ln.slice(1).trim(), rows: cur }); continue; }
+        if (!cur) continue;
+        if (!ln.trim()) continue;
+        cur.push(parseCsvLine(ln));
+      }
+      const ev = blocks.find(b => b.name === '事件');
+      const ms = blocks.find(b => b.name === '里程碑');
+      importRecords(rowsToObjects(ev ? ev.rows : []), rowsToObjects(ms ? ms.rows : []));
+    } else {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const sheets = await __XLSX.read(buf);
+      const ev = sheets['事件'], ms = sheets['里程碑'];
+      if (!ev && !ms) throw new Error('找不到「事件」或「里程碑」表');
+      importRecords(rowsToObjects(ev), rowsToObjects(ms));
+    }
+  } catch (e) { toast('导入失败：' + e.message); }
+}
+function parseCsvLine(line) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') q = false;
+      else cur += c;
+    } else {
+      if (c === '"') q = true;
+      else if (c === ',') { out.push(cur); cur = ''; }
+      else cur += c;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+/* ============================================================
+   绑定本地文件（File System Access API）
+   ============================================================ */
+let fileHandle = null;
+async function bindFile() {
+  if (!window.showSaveFilePicker) { toast('这个浏览器不支持绑定文件，用导出即可'); return; }
+  try {
+    fileHandle = await window.showSaveFilePicker({
+      suggestedName: 'gls账本.xlsx',
+      types: [{ description: 'Excel', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }],
+    });
+    await syncFile();
+    toast('已绑定，之后每次保存自动写回');
+  } catch (e) { if (e.name !== 'AbortError') toast('绑定失败：' + e.message); }
+}
+async function syncFile() {
+  if (!fileHandle) return;
+  try {
+    const bytes = await __XLSX.write(buildSheets());
+    const w = await fileHandle.createWritable();
+    await w.write(bytes); await w.close();
+  } catch (e) { console.warn(e); }
+}
+
+/* ============================================================
+   事件绑定
+   ============================================================ */
+document.querySelectorAll('nav button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('main>section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
+    renderAll();
+  };
+});
+
+document.getElementById('minutes').addEventListener('input', e => {
+  S.minutes = Math.max(0, +e.target.value || 0); updatePreview();
+});
+document.querySelectorAll('[data-min]').forEach(b => {
+  b.onclick = () => { S.minutes = +b.dataset.min; renderAdd(); };
+});
+
+document.getElementById('saveEvent').onclick = () => {
+  const note = document.getElementById('note').value.trim();
+  if (!S.minutes || S.minutes <= 0) { toast('先填时长'); return; }
+  const r = eventScore(S.minutes, S.focus, S.energy, S.social);
+  const now = new Date();
+  DB.events.push({
+    id: uid(), date: today,
+    time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+    kind: S.kind, minutes: Math.round(S.minutes), focus: S.focus, energy: S.energy,
+    social: S.social, note, d: r.d, ts: Date.now(),
+  });
+  document.getElementById('note').value = '';
+  save(); renderAll(); syncFile();
+  toast('已记下 ' + r.d.toFixed(1) + ' 分');
+};
+
+document.getElementById('evTable').addEventListener('click', e => {
+  const id = e.target.dataset.del;
+  if (!id) return;
+  DB.events = DB.events.filter(x => x.id !== id);
+  save(); renderAll(); syncFile();
+});
+document.getElementById('badTable').addEventListener('click', e => {
+  const id = e.target.dataset.delbad;
+  if (!id) return;
+  DB.bads = DB.bads.filter(x => x.id !== id);
+  save(); renderAll(); syncFile();
+});
+document.getElementById('badChips').addEventListener('click', e => {
+  const k = e.target.dataset && e.target.dataset.bad;
+  if (!k) return;
+  DB.bads.push({ id: uid(), date: today, kind: k, ts: Date.now() });
+  save(); renderAll(); syncFile();
+  toast('记录扣分 −5');
+});
+
+document.getElementById('fOutput').onchange = e => {
+  DB.flags[today] = DB.flags[today] || {};
+  DB.flags[today].output = e.target.checked;
+  save(); renderAll(); syncFile();
+  if (e.target.checked) document.getElementById('fOutputNote').focus();
+};
+document.getElementById('fOutputNote').addEventListener('input', e => {
+  DB.flags[today] = DB.flags[today] || {};
+  DB.flags[today].outputNote = e.target.value;
+  save();
+});
+document.getElementById('fOutputNote').addEventListener('change', () => { renderAll(); syncFile(); });
+document.getElementById('toggleMoney').onclick = () => {
+  DB.reveal = !DB.reveal; save(); renderToday();
+};
+
+document.getElementById('saveMs').onclick = () => {
+  const title = document.getElementById('msTitle').value.trim();
+  if (!title) { toast('先写一句做了什么'); return; }
+  const g = msGls(S.msStar, S.msCat);
+  DB.ms.push({
+    id: uid(), date: today, title, cat: S.msCat, stars: S.msStar, gls: g, note: '',
+    ts: Date.now(),
+  });
+  document.getElementById('msTitle').value = '';
+  save(); renderAll(); syncFile();
+  toast('解锁 +' + g.toLocaleString() + ' gls');
+};
+document.getElementById('msTable').addEventListener('click', e => {
+  const id = e.target.dataset.delms;
+  if (!id) return;
+  DB.ms = DB.ms.filter(x => x.id !== id);
+  save(); renderAll(); syncFile();
+});
+
+document.getElementById('btnXlsx').onclick = exportXlsx;
+document.getElementById('btnCsv').onclick = exportCsv;
+document.getElementById('btnImport').onclick = () => document.getElementById('fileIn').click();
+document.getElementById('fileIn').onchange = e => {
+  const f = e.target.files[0];
+  if (f) handleFile(f);
+  e.target.value = '';
+};
+
+
+document.getElementById('cfgU').addEventListener('change', e => {
+  DB.cfg.uGls = Math.max(200, +e.target.value || 2000); save(); renderAll(); syncFile();
+});
+document.getElementById('cfgCap').addEventListener('change', e => {
+  DB.cfg.monthCapYuan = Math.max(0, +e.target.value || 0); save(); renderAll(); syncFile();
+});
+
+document.getElementById('cfgAdj').addEventListener('input', e => {
+  const v = e.target.value.trim();
+  DB.cfg.budgetAdj = (v === '' || !isFinite(+v)) ? 0 : +v;
+  save(); renderRT(false);
+});
+document.getElementById('cfgAdj').addEventListener('change', () => { save(); renderAll(); syncFile(); });
+document.querySelectorAll('[data-adj]').forEach(b => {
+  b.onclick = () => {
+    DB.cfg.budgetAdj = +b.dataset.adj || 0;
+    save(); renderAll(); syncFile();
+    toast('手动调整已设为 ' + (DB.cfg.budgetAdj > 0 ? '+' : '') + DB.cfg.budgetAdj + ' 元');
+  };
+});
+
+document.getElementById('btnJson').onclick = exportJson;
+document.getElementById('rankTabs').addEventListener('click', e => {
+  const b = e.target.closest ? e.target.closest('button[data-rank]') : null;
+  if (!b) return;
+  S.rankMode = b.dataset.rank;
+  renderRank();
+});
+
+/* PWA / iOS：本机保存、离线缓存、添加到主屏幕提示 */
+(function () {
+  let storageOK = true;
+  try {
+    localStorage.setItem('__gls_probe', '1');
+    localStorage.removeItem('__gls_probe');
+  } catch (e) { storageOK = false; }
+  if (!storageOK) {
+    const n = document.getElementById('storageNote');
+    if (n) {
+      n.textContent = '⚠️ 当前浏览器禁止本地存储，进度不会自动保存。请关闭无痕模式，并用「导出完整备份 JSON」手动备份。';
+      n.style.color = 'var(--bad)';
+    }
+  }
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  } catch (e) {}
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function (err) {
+        console.warn('Service worker registration failed:', err);
+      });
+    });
+  }
+
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  const tip = document.getElementById('installTip');
+  if (isIOS && !standalone && tip) {
+    let closed = false;
+    try { closed = localStorage.getItem('gls_install_tip_closed') === '1'; } catch (e) {}
+    if (!closed) {
+      tip.hidden = false;
+      const close = document.getElementById('installTipClose');
+      if (close) close.onclick = function () {
+        tip.hidden = true;
+        try { localStorage.setItem('gls_install_tip_closed', '1'); } catch (e) {}
+      };
+    }
+  }
+})();
+
+/* ============================================================
+   背景图：默认图 / 本机替换 / 只看背景（缩放、拖动、保存）
+   ============================================================ */
+const BG_KEY = 'gls_bg_v1';
+const DEFAULT_BG = './default-bg.jpg';
+let bgSrc = DEFAULT_BG;
+let bgScale = 1, bgTx = 0, bgTy = 0;
+
+function bgById(id) { return document.getElementById(id); }
+function isBgOnly() { return document.body.classList.contains('bg-only'); }
+function bgApplyView() {
+  const img = bgById('bgImg');
+  if (!img) return;
+  img.style.setProperty('--bgScale', bgScale);
+  img.style.setProperty('--tx', bgTx + 'px');
+  img.style.setProperty('--ty', bgTy + 'px');
+}
+function bgResetView() { bgScale = 1; bgTx = 0; bgTy = 0; bgApplyView(); }
+function bgLoadSaved() {
+  try {
+    const s = localStorage.getItem(BG_KEY);
+    if (s) return s;
+  } catch (e) {}
+  return DEFAULT_BG;
+}
+function bgRemoveSaved() {
+  try { localStorage.removeItem(BG_KEY); } catch (e) {}
+}
+function bgApply(src, persist) {
+  bgSrc = src || DEFAULT_BG;
+  const img = bgById('bgImg');
+  if (img) img.src = bgSrc;
+  const pv = bgById('bgPreview');
+  if (pv) pv.src = bgSrc;
+  bgResetView();
+  if (persist) {
+    let saved = true;
+    try { localStorage.setItem(BG_KEY, bgSrc); } catch (e) { saved = false; }
+    if (saved) toast('背景已更换');
+    else toast('图片较大，本机没存下：本次可以用，刷新后会恢复上一张');
+  }
+}
+function bgSetOnly(on) {
+  document.body.classList.toggle('bg-only', on);
+  bgResetView();
+}
+function bgZoomAt(factor, cx, cy) {
+  const ns = Math.min(8, Math.max(.4, bgScale * factor));
+  const k = ns / bgScale;
+  const layer = bgById('bgLayer');
+  if (!layer) { bgScale = ns; bgApplyView(); return; }
+  const r = layer.getBoundingClientRect();
+  const o = { x: cx - r.left - r.width / 2, y: cy - r.top - r.height / 2 };
+  bgTx -= (o.x - bgTx) * (k - 1);
+  bgTy -= (o.y - bgTy) * (k - 1);
+  bgScale = ns;
+  bgApplyView();
+}
+function bgSaveImage() {
+  const img = bgById('bgImg');
+  const src = (img && img.currentSrc) || (img && img.src) || bgSrc;
+  if (!src) { toast('还没加载到背景图'); return; }
+  const mime = (src.match(/^data:([^;]+)/) || [])[1] || 'image/jpeg';
+  const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+  const a = document.createElement('a');
+  a.href = src;
+  a.download = 'GLS背景_' + today + '.' + ext;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+function bgResetToDefault() {
+  if (!confirm('恢复默认背景？当前自定义背景会从本机移除。')) return;
+  bgRemoveSaved();
+  bgApply(DEFAULT_BG, false);
+  toast('已恢复默认背景');
+}
+function bgReadFile(file) {
+  if (!file) return;
+  if (file.type && file.type.indexOf('image/') !== 0) {
+    toast('请选择图片文件（JPG / PNG / WebP）'); return;
+  }
+  const reader = new FileReader();
+  reader.onload = function () {
+    const im = new Image();
+    im.onload = function () {
+      try {
+        const max = 1800;
+        const k = Math.min(1, max / Math.max(im.width, im.height));
+        const w = Math.round(im.width * k), h = Math.round(im.height * k);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(im, 0, 0, w, h);
+        const out = c.toDataURL('image/jpeg', 0.88);
+        bgApply(out, true);
+      } catch (e) {
+        toast('图片处理失败，换一张试试');
+      }
+    };
+    im.onerror = function () { toast('这张图片读不出来，换一张试试'); };
+    im.src = reader.result;
+  };
+  reader.onerror = function () { toast('读取图片失败，换一张试试'); };
+  reader.readAsDataURL(file);
+}
+function bgInit() {
+  const img = bgById('bgImg');
+  if (!img) return;
+  bgSrc = bgLoadSaved();
+  img.addEventListener('error', function () {
+    if (bgSrc !== DEFAULT_BG) {
+      bgRemoveSaved();
+      bgSrc = DEFAULT_BG;
+      img.src = DEFAULT_BG;
+      const pv = bgById('bgPreview'); if (pv) pv.src = DEFAULT_BG;
+      bgResetView();
+      toast('自定义背景读取失败，已恢复默认');
+    }
+  });
+  img.src = bgSrc;
+  const pv = bgById('bgPreview'); if (pv) pv.src = bgSrc;
+
+  const changeBtn = bgById('btnBgChange');
+  if (changeBtn) changeBtn.onclick = function () { const f = bgById('bgFile'); if (f) f.click(); };
+  const resetBtn = bgById('btnBgReset');
+  if (resetBtn) resetBtn.onclick = bgResetToDefault;
+  const viewBtn = bgById('btnBgView');
+  if (viewBtn) viewBtn.onclick = function () { bgSetOnly(true); };
+  const fileInput = bgById('bgFile');
+  if (fileInput) fileInput.onchange = function (e) {
+    const f = e.target.files && e.target.files[0];
+    bgReadFile(f);
+    fileInput.value = '';
+  };
+
+  const tools = bgById('bgTools');
+  if (tools) tools.addEventListener('click', function (e) {
+    const b = e.target.closest ? e.target.closest('button[data-bg]') : null;
+    if (!b) return;
+    const act = b.dataset.bg;
+    if (act === 'zoomIn') bgZoomAt(1.25, innerWidth / 2, innerHeight / 2);
+    else if (act === 'zoomOut') bgZoomAt(1 / 1.25, innerWidth / 2, innerHeight / 2);
+    else if (act === 'fit') bgResetView();
+    else if (act === 'save') bgSaveImage();
+    else if (act === 'change') { const f = bgById('bgFile'); if (f) f.click(); }
+    else if (act === 'default') bgResetToDefault();
+    else if (act === 'exit') bgSetOnly(false);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && isBgOnly()) bgSetOnly(false);
+  });
+
+  // 滚轮缩放（仅在只看背景时）
+  window.addEventListener('wheel', function (e) {
+    if (!isBgOnly()) return;
+    e.preventDefault();
+    bgZoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY);
+  }, { passive: false });
+
+  // 拖动平移 + 双指捏合
+  const pts = new Map();
+  let drag = null, pinchDist = 0, tap = null, lastTap = null;
+  document.addEventListener('pointerdown', function (e) {
+    if (!isBgOnly() || (e.target.closest && e.target.closest('.bg-tools'))) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) {
+      drag = { x: e.clientX, y: e.clientY };
+      tap = e.pointerType === 'touch' ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), moved: false } : null;
+      document.body.classList.add('dragging');
+    }
+    if (pts.size === 2) { drag = null; pinchDist = 0; tap = null; lastTap = null; }
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size >= 2) {
+      const arr = [...pts.values()];
+      const a = arr[0], b = arr[1];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      if (pinchDist) bgZoomAt(d / pinchDist, mid.x, mid.y);
+      pinchDist = d;
+      return;
+    }
+    if (drag) {
+      if (tap && (Math.abs(e.clientX - tap.x) > 8 || Math.abs(e.clientY - tap.y) > 8)) tap.moved = true;
+      bgTx += e.clientX - drag.x; bgTy += e.clientY - drag.y;
+      drag = { x: e.clientX, y: e.clientY };
+      bgApplyView();
+    }
+  });
+  function bgEndPointer(e) {
+    // iOS 上双击事件的可靠性不如桌面，这里自己判断触摸双击复位
+    if (e.type === 'pointerup' && e.pointerType === 'touch' && tap &&
+        tap.id === e.pointerId && !tap.moved) {
+      const now = Date.now();
+      if (lastTap && now - lastTap.t < 350 &&
+          Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 32) {
+        bgResetView();
+        lastTap = null;
+      } else {
+        lastTap = { t: now, x: e.clientX, y: e.clientY };
+      }
+    }
+    if (e.type === 'pointercancel') lastTap = null;
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinchDist = 0;
+    if (pts.size === 0) { drag = null; tap = null; document.body.classList.remove('dragging'); }
+  }
+  document.addEventListener('pointerup', bgEndPointer);
+  document.addEventListener('pointercancel', bgEndPointer);
+  document.addEventListener('dblclick', function (e) {
+    if (isBgOnly() && !(e.target.closest && e.target.closest('.bg-tools'))) bgResetView();
+  });
+}
+bgInit();
+
+/* 启动 */
+renderAll();
+
+</script>
+</body>
+</html>
